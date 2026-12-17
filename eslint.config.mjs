@@ -11,6 +11,7 @@ export default tseslint.config(
       '**/coverage/**',
       '**/playwright-report/**',
       'apps/web/src/components/ui/**',
+      '**/next-env.d.ts',
     ],
   },
   js.configs.recommended,
