@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const prisma = vi.hoisted(() => ({
   dailyStat: { findFirst: vi.fn(), aggregate: vi.fn(), findMany: vi.fn(), groupBy: vi.fn() },
+  country: { findMany: vi.fn() },
   $queryRaw: vi.fn(),
 }));
 vi.mock('./db.js', () => ({ prisma }));
@@ -173,6 +174,68 @@ describe('API', () => {
       prisma.$queryRaw.mockResolvedValue([]);
       const app = await buildApp();
       expect((await app.inject('/health')).headers['cache-control']).toBeUndefined();
+    });
+  });
+
+  describe('GET /api/compare', () => {
+    const country = (iso3: string, name: string) => ({
+      iso3,
+      name,
+      population: 100,
+      lat: 1,
+      lon: 2,
+    });
+    const stat = (countryIso3: string, day: string, confirmed: number) => ({
+      id: 1,
+      countryIso3,
+      date: new Date(`${day}T00:00:00Z`),
+      confirmed,
+      deaths: 0,
+      recovered: 0,
+      newConfirmed: 1,
+      newDeaths: 0,
+    });
+
+    it("retourne la série de chaque pays dans l'ordre demandé", async () => {
+      prisma.country.findMany.mockResolvedValue([
+        country('DEU', 'Germany'),
+        country('FRA', 'France'),
+      ]);
+      prisma.dailyStat.findMany.mockResolvedValue([
+        stat('DEU', '2023-03-08', 5),
+        stat('DEU', '2023-03-09', 6),
+        stat('FRA', '2023-03-09', 9),
+      ]);
+      const app = await buildApp();
+      const body = (await app.inject('/api/compare?countries=fra,deu')).json();
+      expect(body.map((i: { country: { iso3: string } }) => i.country.iso3)).toEqual([
+        'FRA',
+        'DEU',
+      ]);
+      expect(body[0].series).toHaveLength(1);
+      expect(body[1].series.map((p: { date: string }) => p.date)).toEqual([
+        '2023-03-08',
+        '2023-03-09',
+      ]);
+    });
+
+    it('ignore les codes inconnus', async () => {
+      prisma.country.findMany.mockResolvedValue([country('FRA', 'France')]);
+      prisma.dailyStat.findMany.mockResolvedValue([]);
+      const app = await buildApp();
+      const body = (await app.inject('/api/compare?countries=FRA,ZZZ')).json();
+      expect(body).toHaveLength(1);
+    });
+
+    it('refuse plus de 5 pays', async () => {
+      const app = await buildApp();
+      const res = await app.inject('/api/compare?countries=AAA,BBB,CCC,DDD,EEE,FFF');
+      expect(res.statusCode).toBe(400);
+    });
+
+    it('refuse une requête sans pays', async () => {
+      const app = await buildApp();
+      expect((await app.inject('/api/compare')).statusCode).toBe(400);
     });
   });
 });

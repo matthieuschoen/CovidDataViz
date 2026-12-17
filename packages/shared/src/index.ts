@@ -52,3 +52,11 @@ export const timeSeriesQuerySchema = z.object({
     .transform((c) => c.toUpperCase())
     .optional(),
 });
+
+export const compareItemSchema = z.object({
+  country: countrySchema,
+  series: z.array(dailyStatSchema),
+});
+export type CompareItem = z.infer<typeof compareItemSchema>;
+
+export const compareResponseSchema = z.array(compareItemSchema);

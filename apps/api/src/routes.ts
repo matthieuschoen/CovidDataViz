@@ -1,4 +1,6 @@
 import {
+  compareItemSchema,
+  compareQuerySchema,
   countryLatestSchema,
   dailyStatSchema,
   summarySchema,
@@ -6,7 +8,12 @@ import {
 } from '@covid/shared';
 import type { FastifyInstance } from 'fastify';
 import { prisma } from './db.js';
-import { countriesRouteSchema, summaryRouteSchema, timeSeriesRouteSchema } from './openapi.js';
+import {
+  compareRouteSchema,
+  countriesRouteSchema,
+  summaryRouteSchema,
+  timeSeriesRouteSchema,
+} from './openapi.js';
 
 const isoDate = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -94,5 +101,30 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
         newDeaths: s.newDeaths ?? 0,
       }),
     );
+  });
+
+  app.get('/api/compare', { schema: compareRouteSchema }, async (req, reply) => {
+    const query = compareQuerySchema.safeParse(req.query);
+    if (!query.success) {
+      return reply.code(400).send({ error: 'countries doit contenir 1 à 5 codes ISO3' });
+    }
+    const codes = [...new Set(query.data.countries)];
+
+    const [countries, stats] = await Promise.all([
+      prisma.country.findMany({ where: { iso3: { in: codes } } }),
+      prisma.dailyStat.findMany({
+        where: { countryIso3: { in: codes } },
+        orderBy: [{ countryIso3: 'asc' }, { date: 'asc' }],
+      }),
+    ]);
+
+    return codes.flatMap((code) => {
+      const country = countries.find((c) => c.iso3 === code);
+      if (!country) return [];
+      const series = stats
+        .filter((s) => s.countryIso3 === code)
+        .map((s) => ({ ...s, date: isoDate(s.date) }));
+      return [compareItemSchema.parse({ country, series })];
+    });
   });
 }
