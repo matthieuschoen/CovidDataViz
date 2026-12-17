@@ -44,3 +44,11 @@ export const compareQuerySchema = z.object({
     .transform((s) => s.split(',').map((c) => c.trim().toUpperCase()))
     .pipe(z.array(z.string().length(3)).min(1).max(5)),
 });
+
+export const timeSeriesQuerySchema = z.object({
+  country: z
+    .string()
+    .length(3)
+    .transform((c) => c.toUpperCase())
+    .optional(),
+});

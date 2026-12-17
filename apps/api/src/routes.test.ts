@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const prisma = vi.hoisted(() => ({
-  dailyStat: { findFirst: vi.fn(), aggregate: vi.fn(), findMany: vi.fn() },
+  dailyStat: { findFirst: vi.fn(), aggregate: vi.fn(), findMany: vi.fn(), groupBy: vi.fn() },
   $queryRaw: vi.fn(),
 }));
 vi.mock('./db.js', () => ({ prisma }));
@@ -73,5 +73,50 @@ describe('API', () => {
     prisma.dailyStat.findFirst.mockResolvedValue(null);
     const app = await buildApp();
     expect((await app.inject('/api/countries')).json()).toEqual([]);
+  });
+
+  it('GET /api/timeseries retourne la série mondiale triée par date', async () => {
+    prisma.dailyStat.groupBy.mockResolvedValue([
+      {
+        date: LATEST.date,
+        _sum: { confirmed: 10, deaths: 1, recovered: 2, newConfirmed: 3, newDeaths: 0 },
+      },
+    ]);
+    const app = await buildApp();
+    expect((await app.inject('/api/timeseries')).json()).toEqual([
+      { date: '2023-03-09', confirmed: 10, deaths: 1, recovered: 2, newConfirmed: 3, newDeaths: 0 },
+    ]);
+  });
+
+  it('GET /api/timeseries filtre par pays', async () => {
+    prisma.dailyStat.groupBy.mockResolvedValue([]);
+    const app = await buildApp();
+    await app.inject('/api/timeseries?country=fra');
+    expect(prisma.dailyStat.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { countryIso3: 'FRA' } }),
+    );
+  });
+
+  it('GET /api/timeseries refuse un code pays invalide', async () => {
+    const app = await buildApp();
+    expect((await app.inject('/api/timeseries?country=FR')).statusCode).toBe(400);
+  });
+
+  it('GET /docs/json expose la spécification OpenAPI avec tous les endpoints', async () => {
+    const app = await buildApp();
+    const res = await app.inject('/docs/json');
+    const spec = res.json();
+    expect(spec.openapi).toMatch(/^3\./);
+    expect(Object.keys(spec.paths)).toEqual(
+      expect.arrayContaining(['/health', '/api/summary', '/api/countries', '/api/timeseries']),
+    );
+    expect(spec.paths['/api/timeseries'].get.parameters[0].name).toBe('country');
+  });
+
+  it('GET /docs affiche la page Swagger UI', async () => {
+    const app = await buildApp();
+    const res = await app.inject('/docs/');
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toMatch(/html/);
   });
 });

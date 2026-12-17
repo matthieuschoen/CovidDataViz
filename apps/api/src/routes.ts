@@ -1,11 +1,17 @@
-import { countryLatestSchema, summarySchema } from '@covid/shared';
+import {
+  countryLatestSchema,
+  dailyStatSchema,
+  summarySchema,
+  timeSeriesQuerySchema,
+} from '@covid/shared';
 import type { FastifyInstance } from 'fastify';
 import { prisma } from './db.js';
+import { countriesRouteSchema, summaryRouteSchema, timeSeriesRouteSchema } from './openapi.js';
 
 const isoDate = (d: Date) => d.toISOString().slice(0, 10);
 
 export async function registerRoutes(app: FastifyInstance): Promise<void> {
-  app.get('/api/summary', async () => {
+  app.get('/api/summary', { schema: summaryRouteSchema }, async () => {
     const latest = await prisma.dailyStat.findFirst({
       orderBy: { date: 'desc' },
       select: { date: true },
@@ -37,7 +43,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     });
   });
 
-  app.get('/api/countries', async () => {
+  app.get('/api/countries', { schema: countriesRouteSchema }, async () => {
     const latest = await prisma.dailyStat.findFirst({
       orderBy: { date: 'desc' },
       select: { date: true },
@@ -63,6 +69,29 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
         recovered,
         newConfirmed,
         newDeaths,
+      }),
+    );
+  });
+
+  app.get('/api/timeseries', { schema: timeSeriesRouteSchema }, async (req, reply) => {
+    const query = timeSeriesQuerySchema.safeParse(req.query);
+    if (!query.success) return reply.code(400).send({ error: 'country doit être un code ISO3' });
+
+    const rows = await prisma.dailyStat.groupBy({
+      by: ['date'],
+      where: query.data.country ? { countryIso3: query.data.country } : undefined,
+      _sum: { confirmed: true, deaths: true, recovered: true, newConfirmed: true, newDeaths: true },
+      orderBy: { date: 'asc' },
+    });
+
+    return rows.map(({ date, _sum: s }) =>
+      dailyStatSchema.parse({
+        date: isoDate(date),
+        confirmed: s.confirmed ?? 0,
+        deaths: s.deaths ?? 0,
+        recovered: s.recovered ?? 0,
+        newConfirmed: s.newConfirmed ?? 0,
+        newDeaths: s.newDeaths ?? 0,
       }),
     );
   });
