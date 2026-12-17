@@ -119,4 +119,60 @@ describe('API', () => {
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toMatch(/html/);
   });
+
+  describe('cache et compression', () => {
+    const rows = Array.from({ length: 40 }, (_, i) => ({
+      date: LATEST.date,
+      confirmed: 10 + i,
+      deaths: 1,
+      recovered: 2,
+      newConfirmed: 3,
+      newDeaths: 0,
+      country: {
+        iso3: `C${String(i).padStart(2, '0')}`,
+        name: `Pays ${i}`,
+        population: 67,
+        lat: 1,
+        lon: 2,
+      },
+    }));
+
+    it('ajoute Cache-Control et un ETag aux réponses /api', async () => {
+      prisma.dailyStat.findFirst.mockResolvedValue(LATEST);
+      prisma.dailyStat.findMany.mockResolvedValue(rows);
+      const app = await buildApp();
+      const res = await app.inject('/api/countries');
+      expect(res.headers['cache-control']).toMatch(/public, max-age=\d+/);
+      expect(res.headers.etag).toBeTruthy();
+    });
+
+    it('répond 304 quand le client connaît déjà la version', async () => {
+      prisma.dailyStat.findFirst.mockResolvedValue(LATEST);
+      prisma.dailyStat.findMany.mockResolvedValue(rows);
+      const app = await buildApp();
+      const first = await app.inject('/api/countries');
+      const again = await app.inject({
+        url: '/api/countries',
+        headers: { 'if-none-match': String(first.headers.etag) },
+      });
+      expect(again.statusCode).toBe(304);
+    });
+
+    it('compresse les grosses réponses en gzip', async () => {
+      prisma.dailyStat.findFirst.mockResolvedValue(LATEST);
+      prisma.dailyStat.findMany.mockResolvedValue(rows);
+      const app = await buildApp();
+      const res = await app.inject({
+        url: '/api/countries',
+        headers: { 'accept-encoding': 'gzip' },
+      });
+      expect(res.headers['content-encoding']).toBe('gzip');
+    });
+
+    it('ne met pas /health en cache', async () => {
+      prisma.$queryRaw.mockResolvedValue([]);
+      const app = await buildApp();
+      expect((await app.inject('/health')).headers['cache-control']).toBeUndefined();
+    });
+  });
 });

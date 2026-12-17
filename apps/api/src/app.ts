@@ -1,4 +1,6 @@
+import compress from '@fastify/compress';
 import cors from '@fastify/cors';
+import etag from '@fastify/etag';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import Fastify from 'fastify';
@@ -10,6 +12,17 @@ import { registerRoutes } from './routes.js';
 export async function buildApp() {
   const app = Fastify({ logger: true });
   await app.register(cors, { origin: config.CORS_ORIGIN });
+  await app.register(etag);
+  await app.register(compress, { threshold: 512 });
+
+  app.addHook('onSend', async (req, reply) => {
+    if (req.method === 'GET' && req.url.startsWith('/api/') && reply.statusCode === 200) {
+      reply.header(
+        'Cache-Control',
+        `public, max-age=${config.CACHE_MAX_AGE}, stale-while-revalidate=3600`,
+      );
+    }
+  });
 
   await app.register(swagger, {
     openapi: {
