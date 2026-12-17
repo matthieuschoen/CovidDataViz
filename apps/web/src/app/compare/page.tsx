@@ -1,10 +1,14 @@
-import { Panel } from '@/components/ui/panel';
+import { Suspense } from 'react';
+import { Reveal } from '@/components/motion/reveal';
 import { StateMessage } from '@/components/ui/state-message';
+import { CompareView } from '@/features/compare/compare-view';
 
-export default function Page() {
+export default function ComparePage() {
   return (
-    <Panel title="Comparer">
-      <StateMessage state="empty" message="Coming ..." />
-    </Panel>
+    <Reveal>
+      <Suspense fallback={<StateMessage state="loading" />}>
+        <CompareView />
+      </Suspense>
+    </Reveal>
   );
 }

@@ -1,4 +1,9 @@
-import { countryLatestSchema, dailyStatSchema, summarySchema } from '@covid/shared';
+import {
+  compareResponseSchema,
+  countryLatestSchema,
+  dailyStatSchema,
+  summarySchema,
+} from '@covid/shared';
 import type { FastifySchema } from 'fastify';
 import { z, type ZodTypeAny } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
@@ -71,6 +76,26 @@ export const timeSeriesRouteSchema: FastifySchema = {
     },
   },
   response: { 200: toSchema(z.array(dailyStatSchema)), 400: error400 },
+};
+
+export const compareRouteSchema: FastifySchema = {
+  tags: ['Données'],
+  summary: "Comparer jusqu'à 5 pays",
+  description:
+    "Renvoie, pour chaque pays demandé, sa fiche et sa série quotidienne complète. L'ordre des pays est celui de la requête ; les codes inconnus sont ignorés.",
+  querystring: {
+    type: 'object',
+    required: ['countries'],
+    properties: {
+      countries: {
+        type: 'string',
+        pattern: '^[A-Za-z]{3}(,[A-Za-z]{3}){0,4}$',
+        description: 'Codes ISO 3166-1 alpha-3 séparés par des virgules (1 à 5 pays).',
+        examples: ['FRA,DEU,ITA'],
+      },
+    },
+  },
+  response: { 200: toSchema(compareResponseSchema), 400: error400 },
 };
 
 export const openapiInfo = {

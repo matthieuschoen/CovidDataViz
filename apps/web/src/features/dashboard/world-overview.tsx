@@ -18,7 +18,7 @@ export function WorldOverview() {
   const { data, isPending, isError } = useQuery(countriesQuery());
 
   const controls = (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex max-w-full flex-wrap gap-2">
       <SegmentedControl label="Métrique" value={metric} options={METRICS} onChange={setMetric} />
       <SegmentedControl label="Mode d'affichage" value={mode} options={MODES} onChange={setMode} />
     </div>

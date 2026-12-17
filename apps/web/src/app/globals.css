@@ -19,6 +19,12 @@
   --heat-3: #d2693a;
   --heat-4: #ffb020;
 
+  --series-1: #ffb020;
+  --series-2: #4cc9f0;
+  --series-3: #f472b6;
+  --series-4: #a3e635;
+  --series-5: #c084fc;
+
   --good: #4ade80;
   --warning: #fbbf24;
   --critical: #f87171;
@@ -41,6 +47,12 @@
   --heat-2: #edb36b;
   --heat-3: #d9762b;
   --heat-4: #9c3a0b;
+
+  --series-1: #b45309;
+  --series-2: #0369a1;
+  --series-3: #be185d;
+  --series-4: #4d7c0f;
+  --series-5: #7e22ce;
 
   --good: #15803d;
   --warning: #a16207;

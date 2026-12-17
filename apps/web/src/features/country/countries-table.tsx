@@ -24,7 +24,12 @@ const COLUMNS: { key: SortKey; label: string }[] = [
 ];
 
 const SECONDARY = new Set<SortKey>(['newConfirmed', 'per100k', 'fatality']);
-const hideOnSmall = (key: SortKey) => (SECONDARY.has(key) ? 'hidden md:table-cell' : '');
+const hideOnSmall = (key: SortKey) =>
+  key === 'newConfirmed'
+    ? 'hidden md:table-cell'
+    : SECONDARY.has(key)
+      ? 'hidden lg:table-cell'
+      : '';
 
 const percent = (n: number) => `${n.toFixed(2).replace('.', ',')} %`;
 
@@ -111,7 +116,7 @@ export function CountriesTable() {
                     <th
                       key="bar"
                       scope="col"
-                      className="sticky top-0 z-10 hidden border-b border-border bg-background md:table-cell"
+                      className="sticky top-0 z-10 hidden border-b border-border bg-background lg:table-cell"
                     />
                   ) : (
                     <th
@@ -177,7 +182,7 @@ export function CountriesTable() {
                       {r.name}
                     </Link>
                   </td>
-                  <td className="hidden w-full border-b border-border/50 px-2 group-hover:bg-surface md:table-cell">
+                  <td className="hidden w-full border-b border-border/50 px-2 group-hover:bg-surface lg:table-cell">
                     <span className="block h-1.5 bg-surface-2" aria-hidden>
                       <span
                         className="block h-full bg-accent/80"
