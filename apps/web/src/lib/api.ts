@@ -1,4 +1,9 @@
-import { countryLatestSchema, dailyStatSchema, summarySchema } from '@covid/shared';
+import {
+  compareResponseSchema,
+  countryLatestSchema,
+  dailyStatSchema,
+  summarySchema,
+} from '@covid/shared';
 import type { ZodType } from 'zod';
 import { z } from 'zod';
 
@@ -17,6 +22,8 @@ export async function apiGet<T>(path: string, schema: ZodType<T>): Promise<T> {
 export const api = {
   summary: () => apiGet('/api/summary', summarySchema),
   countries: () => apiGet('/api/countries', z.array(countryLatestSchema)),
+  compare: (codes: string[]) =>
+    apiGet(`/api/compare?countries=${codes.join(',')}`, compareResponseSchema),
   timeSeries: (country?: string) =>
     apiGet(`/api/timeseries${country ? `?country=${country}` : ''}`, z.array(dailyStatSchema)),
 };

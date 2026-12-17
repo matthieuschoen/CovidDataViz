@@ -9,3 +9,9 @@ export const timeSeriesQuery = (country?: string) =>
     queryKey: ['timeseries', country ?? 'world'],
     queryFn: () => api.timeSeries(country),
   });
+export const compareQuery = (codes: string[]) =>
+  queryOptions({
+    queryKey: ['compare', codes.join(',')],
+    queryFn: () => api.compare(codes),
+    enabled: codes.length > 0,
+  });
